@@ -5,7 +5,6 @@
  * This example demonstrates how to create an MCP server, register tools and resources,
  * and handle client requests. Follows the 2024-11-05 basic protocol specification.
  */
-
 #include "mcp_server.h"
 #include "mcp_tool.h"
 #include "mcp_resource.h"
@@ -122,7 +121,14 @@ int main() {
     std::filesystem::create_directories("./files");
     
     // Create and configure server
-    mcp::server server("localhost", 8888);
+    mcp::server::configuration srv_conf;
+    srv_conf.host = "localhost";
+    srv_conf.port = 8888;
+    // srv_conf.threadpool_size = 1;
+    // srv_conf.ssl.server_cert_path = "./server.cert.pem";
+    // srv_conf.ssl.server_private_key_path = "./server.key.pem";
+
+    mcp::server server(srv_conf);
     server.set_server_info("ExampleServer", "1.0.0");
     
     // Set server capabilities
@@ -131,7 +137,8 @@ int main() {
     //     {"resources", {{"subscribe", false}, {"listChanged", true}}}
     // };
     mcp::json capabilities = {
-        {"tools", mcp::json::object()}
+        {"tools", mcp::json::object()},
+        {"prompts", mcp::json::object()}
     };
     server.set_capabilities(capabilities);
     
@@ -164,14 +171,37 @@ int main() {
     server.register_tool(calc_tool, calculator_handler);
     server.register_tool(hello_tool, hello_handler);
     
+    // Register prompt
+    mcp::prompt hello_prompt = mcp::prompt_builder("hello_prompt")
+        .with_description("A prompt to generate a greeting")
+        .with_argument("name", "The name to greet", true)
+        .build();
+
+    server.register_prompt(hello_prompt, [](const mcp::json& args, const std::string& session_id) -> mcp::json {
+        std::string name = "World";
+        if (args.contains("name")) {
+            name = args["name"].get<std::string>();
+        }
+
+        mcp::json message = {
+            {"role", "user"},
+            {"content", {
+                {"type", "text"},
+                {"text", "Please greet " + name + " in a friendly way."}
+            }}
+        };
+
+        return mcp::json::array({message});
+    });
+    
     // // Register resources
     // auto file_resource = std::make_shared<mcp::file_resource>("./Makefile");
     // server.register_resource("file://./Makefile", file_resource);
     
     // Start server
-    std::cout << "Starting MCP server at localhost:8888..." << std::endl;
+    std::cout << "Starting MCP server at " << srv_conf.host << ":" << srv_conf.port << std::endl;
     std::cout << "Press Ctrl+C to stop the server" << std::endl;
     server.start(true);  // Blocking mode
     
     return 0;
-} 
+}
