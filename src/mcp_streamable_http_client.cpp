@@ -79,7 +79,8 @@ bool streamable_http_client::initialize(const std::string& client_name,
         std::lock_guard<std::mutex> lock(mutex_);
         initialized_ = true;
         return true;
-    } catch (...) {
+    } catch (const std::exception& e) {
+        LOG_ERROR("Streamable HTTP initialization failed: ", e.what());
         std::lock_guard<std::mutex> lock(mutex_);
         initialized_ = false;
         session_id_.clear();
